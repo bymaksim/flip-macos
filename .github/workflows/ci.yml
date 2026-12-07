@@ -1,0 +1,27 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and verify bundle
+        run: |
+          sh build.sh
+          codesign --verify --strict build/FLIP.app
+          test "$(lipo -archs build/FLIP.app/Contents/MacOS/FLIP)" = arm64
+      - name: Run conversion, archive and Trash regression
+        run: |
+          test_dir="$(mktemp -d)"
+          xcrun swiftc -target arm64-apple-macos15.0 -O \
+            Sources/{DragActions,Conversion,Archives,Preferences,OperationProgress}.swift \
+            Tests/DragURLRegression.swift -o "$test_dir/check"
+          "$test_dir/check"
